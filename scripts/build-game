@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Builds the release zip for one line of game-versions.txt into out/: Plugins/Patternr.dll compiled
+# against the first version, made for it. Compiled against each other version the plugin must come
+# out as the same IL, so that one build runs on all of them; otherwise the version needs a line of
+# its own. Prints the zip's name, Patternr-<version>-bs<oldest>[-<newest>], without `.zip`.
+set -euo pipefail
+shopt -s inherit_errexit
+cd "$(dirname "$0")/.."
+
+build="${1:?usage: scripts/build-game <game-version> [game-version...]}"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+# <game-version>: compiles against it, for $build; prints the DLL's path.
+compile() {
+  scripts/fetch-references "$work/refs/$1" "$1" >&2
+  dotnet build src/Patternr.Plugin -c Release --no-incremental -v quiet --nologo \
+    -p:BeatSaberDir="$work/refs/$1" -p:GameVersion="$build" -p:OutDir="$work/bin/$1/" >&2
+  echo "$work/bin/$1/Patternr.dll"
+}
+
+# <dll>: its IL without comments, assembly versions, which differ between mod versions, and the
+# addresses of static data, which move with the size of the metadata before it.
+il() {
+  ilspycmd --disable-updatecheck --ilcode "$1" | grep -vE '^\s*//|\.ver |\.publickeytoken|\.hash' |
+    sed -E 's/I_[0-9A-F]{8}/I_/g'
+}
+
+dll="$(compile "$build")"
+il "$dll" >"$work/$build.il"
+for version in "${@:2}"; do
+  il "$(compile "$version")" >"$work/$version.il"
+  if ! diff -u "$work/$build.il" "$work/$version.il" >"$work/diff"; then
+    head -40 "$work/diff" >&2
+    echo "Compiled against $version the plugin differs from the $build build: $version needs a line of its own in game-versions.txt" >&2
+    exit 1
+  fi
+  echo "$version: same as $build" >&2
+done
+
+oldest="$(printf '%s\n' "$@" | sort -V | head -1)"
+newest="$(printf '%s\n' "$@" | sort -V | tail -1)"
+name="Patternr-$(dotnet msbuild src/Patternr.Plugin -getProperty:Version)-bs$oldest"
+[[ $oldest == "$newest" ]] || name+="-$newest"
+rm -rf "out/$name" "out/$name.zip"
+mkdir -p "out/$name/Plugins"
+cp "$dll" "out/$name/Plugins/"
+(cd "out/$name" && zip -qr "../$name.zip" Plugins)
+echo "$name"

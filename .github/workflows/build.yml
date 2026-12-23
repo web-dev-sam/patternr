@@ -6,14 +6,13 @@ on:
     tags: ["v*"]
   pull_request:
 
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
 jobs:
-  build:
+  check:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write # the release on a v* tag
-    env:
-      DOTNET_CLI_TELEMETRY_OPTOUT: 1
-      DOTNET_NOLOGO: 1
     steps:
       - uses: actions/checkout@v7
 
@@ -35,26 +34,63 @@ jobs:
       - name: Test
         run: dotnet test tests/Patternr.Core.Tests -c Release --no-build
 
-      - name: Package
+  versions:
+    runs-on: ubuntu-latest
+    outputs:
+      lines: ${{ steps.read.outputs.lines }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: read
+        run: echo "lines=$(grep -v '^#' game-versions.txt | jq -Rnc '[inputs | select(length > 0)]')" >> "$GITHUB_OUTPUT"
+
+  package:
+    needs: versions
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        versions: ${{ fromJSON(needs.versions.outputs.lines) }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Install ilspycmd
         run: |
-          version="$(dotnet msbuild src/Patternr.Plugin -getProperty:Version)"
-          game="$(jq -r .gameVersion src/Patternr.Plugin/manifest.json)"
-          mkdir -p package/Plugins
-          cp src/Patternr.Plugin/bin/Release/net472/Patternr.dll package/Plugins/
-          echo "PACKAGE=Patternr-$version-bs$game" >> "$GITHUB_ENV"
+          dotnet tool install --global ilspycmd --version 11.3.0.10298
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+
+      - name: Build
+        run: echo "PACKAGE=$(scripts/build-game ${{ matrix.versions }})" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ env.PACKAGE }}
-          path: package/
+          path: out/${{ env.PACKAGE }}/
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [check, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: packages
 
       - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           # The notes are the tag's CHANGELOG.md section; a tag without one fails here.
           awk -v v="${GITHUB_REF_NAME#v}" '/^## /{f = index($0, "## [" v "]") == 1; next} f' CHANGELOG.md > notes.md
           grep -q . notes.md || { echo "CHANGELOG.md has no section for $GITHUB_REF_NAME"; exit 1; }
-          (cd package && zip -r "../$PACKAGE.zip" Plugins)
-          gh release create "$GITHUB_REF_NAME" "$PACKAGE.zip" --notes-file notes.md
+          for package in packages/*/; do
+            (cd "$package" && zip -qr "../$(basename "$package").zip" Plugins)
+          done
+          gh release create "$GITHUB_REF_NAME" packages/*.zip --notes-file notes.md

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.0] - 2026-12-23
+
+### Added
+
+- Runs on Beat Saber 1.40.0 to 1.40.8, 1.41.1 to 1.44.1 and 1.46.0 to 1.47.0: every version since 1.40.0 that BeatMods has Patternr's dependencies for. A release has one zip per range; take the one whose name has your game version's range.
+
 ## [0.1.0] - 2026-12-23
 
 ### Added

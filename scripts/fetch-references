@@ -1,25 +1,30 @@
 #!/usr/bin/env bash
 # Fetches what the plugin compiles against into <dir>, laid out like a game instance, for builds
-# without the game (CI): the game's stripped assemblies, then the mods in manifest.json's
-# dependsOn from BeatMods. Build against it with `BeatSaberDir=<dir> dotnet build`.
+# without the game (CI): the reference assemblies of Beat Saber <game-version> (default: the
+# manifest's gameVersion), then BSIPA and every mod in the manifest's dependsOn, each the version
+# BeatMods lists for that game. Build against it with
+# `dotnet build -p:BeatSaberDir=<dir> -p:GameVersion=<game-version>`.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-dir="${1:?usage: scripts/fetch-references <dir>}"
-game="$(jq -r .gameVersion src/Patternr.Plugin/manifest.json)"
-# The dependsOn versions; BSIPA's IPA.Loader comes with the stripped game.
-mods=(
-  https://beatmods.com/files/130/2487/SiraUtil_universal_v3.2.1.zip
-  https://beatmods.com/files/58/1860/SongCore_universal_v3.15.3.zip
-  https://beatmods.com/files/96/2188/BeatSaberMarkupLanguage_universal_v1.12.5.zip
-  https://beatmods.com/files/192/2948/SongDetailsCache_universal_v1.4.0.zip
-)
+manifest=src/Patternr.Plugin/manifest.json
+dir="${1:?usage: scripts/fetch-references <dir> [game-version]}"
+game="${2:-$(jq -r .gameVersion "$manifest")}"
 
-git clone --quiet --depth 1 --branch "version/$game" https://github.com/beat-forge/beatsaber-stripped "$dir"
+mkdir -p "$dir"
+curl -fsSL "https://github.com/nicoco007/BeatSaberReferenceAssemblies/archive/refs/tags/v$game.tar.gz" |
+  tar xz -C "$dir" --strip-components=2
+
+mods="$(curl -fsSL -A patternr-ci "https://beatmods.com/api/v3/mods?gameName=beatsaber&gameVersion=$game&status=verified")"
 zip="$(mktemp)"
 trap 'rm -f "$zip"' EXIT
-for url in "${mods[@]}"; do
-  echo "fetching $(basename "$url")"
+for id in BSIPA $(jq -r '.dependsOn | keys[] | select(. != "BSIPA")' "$manifest"); do
+  read -r version url < <(jq -r --arg id "$id" '.[] | select(.project.nameId == $id) | "\(.version.semver) \(.version.downloadUrl)"' <<<"$mods") ||
+    { echo "BeatMods has no $id for Beat Saber $game" >&2; exit 1; }
+  echo "$id $version"
   curl -fsSL -A patternr-ci -o "$zip" "$url"
   unzip -qo "$zip" -d "$dir"
 done
+# BSIPA's installer moves IPA/Data into the game's data folder and IPA/Libs into Libs.
+cp -r "$dir/IPA/Data/." "$dir/Beat Saber_Data/"
+cp -r "$dir/IPA/Libs/." "$dir/Libs/"

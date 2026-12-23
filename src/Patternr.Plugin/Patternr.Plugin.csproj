@@ -4,16 +4,20 @@
     <TargetFramework>net472</TargetFramework>
     <AssemblyName>Patternr</AssemblyName>
     <RootNamespace>Patternr</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <DebugType>portable</DebugType>
     <!-- Core's index code is unsafe. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ManagedDir>$(BeatSaberDir)/Beat Saber_Data/Managed</ManagedDir>
     <PluginsDir>$(BeatSaberDir)/Plugins</PluginsDir>
+    <!-- The game version a build is for, `-p:GameVersion=1.47.0`, by default manifest.json's. It
+         goes into the embedded manifest (BSIPA warns about a plugin made for another version) and
+         picks the code for game APIs that changed. -->
+    <GameVersion Condition="'$(GameVersion)' == ''">$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/manifest.json')), '(?&lt;="gameVersion":\s*")[^"]*'))</GameVersion>
+    <DefineConstants Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(GameVersion)', '1.46.0'))">$(DefineConstants);BEAT_SABER_1_46_OR_LATER</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="manifest.json" />
     <EmbeddedResource Include="UI/*.bsml" />
     <!-- Core is compiled in, so the game loads one assembly and nothing goes to Libs/. -->
     <Compile Include="../Patternr.Core/**/*.cs" Exclude="../Patternr.Core/bin/**;../Patternr.Core/obj/**" Link="Core/%(RecursiveDir)%(Filename)%(Extension)" />
@@ -42,6 +46,17 @@
     <Reference Include="BSML" HintPath="$(PluginsDir)/BSML.dll" Private="false" />
     <Reference Include="SongDetailsCache" HintPath="$(BeatSaberDir)/Libs/SongDetailsCache.dll" Private="false" />
   </ItemGroup>
+
+  <Target Name="EmbedManifest" BeforeTargets="AssignTargetPaths">
+    <PropertyGroup>
+      <_Manifest>$([System.Text.RegularExpressions.Regex]::Replace($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/manifest.json')), '"gameVersion":\s*"[^"]*"', '"gameVersion": "$(GameVersion)"'))</_Manifest>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)manifest.json" Lines="$(_Manifest)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(IntermediateOutputPath)manifest.json" LogicalName="Patternr.manifest.json" />
+      <FileWrites Include="$(IntermediateOutputPath)manifest.json" />
+    </ItemGroup>
+  </Target>
 
   <!-- Every build puts the plugin into the game; the next launch loads it. -->
   <Target Name="DeployToGame" AfterTargets="Build">

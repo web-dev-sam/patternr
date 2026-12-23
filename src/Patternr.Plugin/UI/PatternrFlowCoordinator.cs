@@ -130,17 +130,23 @@ namespace Patternr.UI
         private void Open(MapMatch match, BeatmapLevel level)
         {
             var best = match.Difficulties.OrderByDescending(d => d.Hits).First();
-            var characteristic = SerializedName(best.Characteristic) is { } name
-                ? Loader.beatmapCharacteristicCollection.GetBeatmapCharacteristicBySerializedName(name)
-                : null;
             var pack = Loader.BeatmapLevelsModelSO.GetLevelPackForLevelId(level.levelID) ?? Loader.CustomLevelsPack;
 
             // Solo shows the last selected difficulty and characteristic of a level.
             _playerDataModel.playerData.SetLastSelectedBeatmapDifficulty(GameDifficulty(best.Difficulty));
-            if (characteristic != null)
+#if BEAT_SABER_1_46_OR_LATER
+            // 1.46 made characteristics an enum.
+            if (SerializedName(best.Characteristic) is { } name && name.BeatmapCharacteristicFromSerializedName(out var characteristic))
             {
                 _playerDataModel.playerData.SetLastSelectedBeatmapCharacteristic(characteristic);
             }
+#else
+            if (SerializedName(best.Characteristic) is { } name
+                && Loader.beatmapCharacteristicCollection.GetBeatmapCharacteristicBySerializedName(name) is { } characteristic)
+            {
+                _playerDataModel.playerData.SetLastSelectedBeatmapCharacteristic(characteristic);
+            }
+#endif
             // The category matters: without it Solo opens on the first music pack (the game's own
             // menu destinations leave it out), not the custom levels.
             _soloFreePlayFlowCoordinator.Setup(new LevelSelectionFlowCoordinator.State(
