@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <AssemblyName>Patternr</AssemblyName>
+    <RootNamespace>Patternr</RootNamespace>
+    <Version>0.1.0</Version>
+    <DebugType>portable</DebugType>
+    <!-- Core's index code is unsafe. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ManagedDir>$(BeatSaberDir)/Beat Saber_Data/Managed</ManagedDir>
+    <PluginsDir>$(BeatSaberDir)/Plugins</PluginsDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="manifest.json" />
+    <EmbeddedResource Include="UI/*.bsml" />
+    <!-- Core is compiled in, so the game loads one assembly and nothing goes to Libs/. -->
+    <Compile Include="../Patternr.Core/**/*.cs" Exclude="../Patternr.Core/bin/**;../Patternr.Core/obj/**" Link="Core/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- Game and mod assemblies, referenced in place and never copied: the game already loads them. -->
+  <ItemGroup>
+    <Reference Include="IPA.Loader" HintPath="$(ManagedDir)/IPA.Loader.dll" Private="false" />
+    <Reference Include="Main" HintPath="$(ManagedDir)/Main.dll" Private="false" />
+    <Reference Include="BeatmapCore" HintPath="$(ManagedDir)/BeatmapCore.dll" Private="false" />
+    <Reference Include="DataModels" HintPath="$(ManagedDir)/DataModels.dll" Private="false" />
+    <Reference Include="GameplayCore" HintPath="$(ManagedDir)/GameplayCore.dll" Private="false" />
+    <Reference Include="HMLib" HintPath="$(ManagedDir)/HMLib.dll" Private="false" />
+    <Reference Include="HMUI" HintPath="$(ManagedDir)/HMUI.dll" Private="false" />
+    <Reference Include="BeatSaber.ViewSystem" HintPath="$(ManagedDir)/BeatSaber.ViewSystem.dll" Private="false" />
+    <Reference Include="BGLib.UnityExtension" HintPath="$(ManagedDir)/BGLib.UnityExtension.dll" Private="false" />
+    <Reference Include="UnityEngine.UI" HintPath="$(ManagedDir)/UnityEngine.UI.dll" Private="false" />
+    <Reference Include="Zenject" HintPath="$(ManagedDir)/Zenject.dll" Private="false" />
+    <Reference Include="Zenject-usage" HintPath="$(ManagedDir)/Zenject-usage.dll" Private="false" />
+    <Reference Include="UnityEngine" HintPath="$(ManagedDir)/UnityEngine.dll" Private="false" />
+    <Reference Include="UnityEngine.CoreModule" HintPath="$(ManagedDir)/UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="Unity.TextMeshPro" HintPath="$(ManagedDir)/Unity.TextMeshPro.dll" Private="false" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(ManagedDir)/Newtonsoft.Json.dll" Private="false" />
+    <Reference Include="SiraUtil" HintPath="$(PluginsDir)/SiraUtil.dll" Private="false" />
+    <Reference Include="SongCore" HintPath="$(PluginsDir)/SongCore.dll" Private="false" />
+    <Reference Include="BSML" HintPath="$(PluginsDir)/BSML.dll" Private="false" />
+    <Reference Include="SongDetailsCache" HintPath="$(BeatSaberDir)/Libs/SongDetailsCache.dll" Private="false" />
+  </ItemGroup>
+
+  <!-- Every build puts the plugin into the game; the next launch loads it. -->
+  <Target Name="DeployToGame" AfterTargets="Build">
+    <Copy SourceFiles="$(TargetPath);$(TargetDir)$(TargetName).pdb" DestinationFolder="$(PluginsDir)" />
+    <Message Importance="high" Text="Patternr -> $(PluginsDir)" />
+  </Target>
+
+</Project>

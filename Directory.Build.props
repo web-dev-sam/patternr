@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- The modded game instance the plugin compiles against and deploys to. Override per shell with
+         `export BeatSaberDir=...` or per call with `-p:BeatSaberDir=...`. -->
+    <BeatSaberDir Condition="'$(BeatSaberDir)' == ''">/mnt/steamlib/BSManager/BSInstances/1.40.8</BeatSaberDir>
+  </PropertyGroup>
+</Project>

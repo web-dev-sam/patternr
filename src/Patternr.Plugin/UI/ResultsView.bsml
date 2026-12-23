@@ -1,0 +1,6 @@
+<bg xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xsi:noNamespaceSchemaLocation='https://raw.githubusercontent.com/monkeymanboy/BSML-Docs/gh-pages/BSMLSchema.xsd'>
+  <vertical child-control-height='true' child-expand-height='false' child-align='UpperCenter' spacing='1' pad-top='2'>
+    <text text='~summary' font-size='4.5' align='Center' word-wrapping='true' pref-width='70'/>
+    <list id='results' select-cell='open' visible-cells='6' cell-size='9' list-width='72' show-scrollbar='true'/>
+  </vertical>
+</bg>

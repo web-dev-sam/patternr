@@ -1,0 +1,8 @@
+bin/
+obj/
+*.user
+.vs/
+.idea/
+
+# Decompiled game and mod code from `just decompile`: local reference only, never committed.
+/decompiled/

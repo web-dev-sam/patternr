@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Decompiles the game and mod assemblies the plugin builds on into decompiled/<assembly>/, so their
+# code can be read and searched. Local reference only: decompiled/ is gitignored.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+game="$(dotnet msbuild src/Patternr.Plugin -getProperty:BeatSaberDir)"
+managed="$game/Beat Saber_Data/Managed"
+assemblies=(
+  "$managed/Main.dll"
+  "$managed/BeatmapCore.dll"
+  "$managed/DataModels.dll"
+  "$managed/GameplayCore.dll"
+  "$managed/HMUI.dll"
+  "$game/Plugins/SongCore.dll"
+  "$game/Plugins/BSML.dll"
+  "$game/Plugins/SiraUtil.dll"
+  "$game/Plugins/BetterSongList.dll"
+  "$game/Libs/SongDetailsCache.dll"
+)
+
+rm -rf decompiled
+for dll in "${assemblies[@]}"; do
+  name="$(basename "$dll" .dll)"
+  echo "decompiling $name"
+  ilspycmd --project --nested-directories --disable-updatecheck \
+    --referencepath "$managed" --referencepath "$game/Libs" --referencepath "$game/Plugins" \
+    --outputdir "decompiled/$name" "$dll" >/dev/null
+done

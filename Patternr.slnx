@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Patternr.Core/Patternr.Core.csproj" />
+    <Project Path="src/Patternr.Plugin/Patternr.Plugin.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Patternr.Core.Tests/Patternr.Core.Tests.csproj" />
+  </Folder>
+</Solution>

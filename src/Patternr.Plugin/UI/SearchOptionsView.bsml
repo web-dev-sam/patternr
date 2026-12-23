@@ -1,0 +1,18 @@
+<bg xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xsi:noNamespaceSchemaLocation='https://raw.githubusercontent.com/monkeymanboy/BSML-Docs/gh-pages/BSMLSchema.xsd'>
+  <vertical child-control-height='true' child-expand-height='false' child-align='UpperCenter' spacing='0.5' pad-top='2' pad-left='4' pad-right='4'>
+    <text text='Saved patterns' font-size='4.5'/>
+    <dropdown-list-setting id='saved' text='Open' value='saved' choices='saved-names' apply-on-change='true'/>
+    <string-setting text='Name' value='name' apply-on-change='true' bind-value='true'/>
+    <horizontal spacing='1' child-expand-width='false'>
+      <button text='New' on-click='new' pref-width='18' hover-hint='Start an empty, unnamed pattern.'/>
+      <primary-button text='Save' on-click='save' pref-width='18' hover-hint='Save the pattern under this name, replacing one of the same name.'/>
+      <button text='Delete' on-click='delete' pref-width='18' hover-hint='Delete the open saved pattern.'/>
+    </horizontal>
+    <text text='~status' font-size='3.5' align='Center' color='#AAAAAA'/>
+    <text text='Also find the pattern' font-size='4.5'/>
+    <toggle-setting text='Mirrored' value='mirror' apply-on-change='true' hover-hint='Flipped left to right: columns and cut directions mirrored.'/>
+    <toggle-setting text='Colours swapped' value='swap-colours' apply-on-change='true' hover-hint='Red and blue swapped.'/>
+    <dropdown-list-setting text='Mode' value='characteristic' choices='characteristic-choices' apply-on-change='true'/>
+    <dropdown-list-setting text='Difficulty' value='difficulty' choices='difficulty-choices' apply-on-change='true'/>
+  </vertical>
+</bg>
