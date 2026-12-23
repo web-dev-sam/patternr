@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.1] - 2026-12-23
+
+### Changed
+
+- The rating next to each result is now BeatSaver's rating, the same number BeatSaver shows for the map, and results are sorted by it. Maps nobody has voted on say "no votes" and come after the rated ones.
+
 ## [0.2.0] - 2026-12-23
 
 ### Added

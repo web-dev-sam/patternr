@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using BeatSaberMarkupLanguage.Attributes;
 using BeatSaberMarkupLanguage.Components;
@@ -123,12 +124,12 @@ namespace Patternr.UI
 
         /// <summary>
         /// Mappers, rating and the matching difficulties with where the pattern first comes:
-        /// "Joetastic · 93% · Expert+ ×3 at 1:05, Hard at 2:41".
+        /// "Joetastic · 93.4% · Expert+ ×3 at 1:05, Hard at 2:41". The rating reads like BeatSaver's.
         /// </summary>
         private static string Details(MapMatch match, BeatmapLevel level)
         {
             var mappers = level.allMappers.Length > 0 ? string.Join(", ", level.allMappers) : "unknown mapper";
-            var rating = match.Relevance is { } relevance ? $"{relevance:P0}" : "no votes";
+            var rating = match.Rating is { } r ? (r * 100).ToString("0.0", CultureInfo.InvariantCulture) + "%" : "no votes";
             var difficulties = string.Join(", ", match.Difficulties.Select(d =>
                 (d.Characteristic == Core.Maps.Characteristic.Standard ? "" : NoteLabels.Name(d.Characteristic) + " ")
                 + NoteLabels.Name(d.Difficulty) + (d.Hits > 1 ? $" ×{d.Hits}" : "") + $" at {Clock(d.FirstSeconds)}"));

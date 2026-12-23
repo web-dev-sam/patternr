@@ -3,7 +3,7 @@
   "id": "Patternr",
   "name": "Patternr",
   "author": "Samuel Braun",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Finds maps that contain a specific note pattern.",
   "gameVersion": "1.40.8",
   "dependsOn": {

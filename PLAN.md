@@ -26,7 +26,7 @@ Constraints:
 | Matching | A hit matches whole groups: a pattern's first and last group never match part of a bigger group in the map (see "Query"). |
 | What a note is | Colour, cut direction, column, row. Angle offset, arcs, walls and lighting are dropped. |
 | Bombs | Kept in the stream, so a bomb inside a segment breaks a match. |
-| Relevance | The lower bound of the 95% Wilson score interval of the upvote share, from the votes SongDetailsCache already has on disk, looked up by level hash. Maps it doesn't know (WIPs, unpublished, deleted) come after, by hit count; no network requests. No relevance is stored in the index. |
+| Relevance | BeatSaver's rating, computed with BeatSaver's formula from the votes SongDetailsCache already has on disk, looked up by level hash. Maps without votes or unknown to it (WIPs, unpublished, deleted) come after, by hit count; no network requests. No relevance is stored in the index. |
 | Variants | Mirror (columns and cut directions flipped left to right) and colour swap are search options, off by default. Each is one more lookup; identical variants of a symmetric pattern are searched once. |
 | Index | A suffix array over the token texts, built on the player's machine. |
 
@@ -43,8 +43,10 @@ Constraints:
 4. ✓ **Keeping timing.** Group start times are kept for display (`times.bin`, token cache format 2),
    in seconds as the game computes them: BPM events for v2 (type 100, and type 10 before format 2.5)
    and v3 (`bpmEvents`), the level's audio data file for v4. The slider rule uses these seconds too.
-5. ✓ **Relevance formula.** Wilson lower bound (95%), so a map with 3 of 3 upvotes (0.44) doesn't
-   outrank one with 950 of 1000 (0.93). Unknown maps after, by hit count.
+5. ✓ **Relevance formula.** BeatSaver's rating: the upvote share pulled towards 0.5 the fewer votes
+   there are, so a map with 3 of 3 upvotes (0.72) doesn't outrank one with 950 of 1000 (0.94), and
+   players see the number BeatSaver shows. Unknown maps after, by hit count. (It replaced the
+   Wilson lower bound, which ranked alike but read as a share it isn't.)
 
 ## The local library in numbers
 

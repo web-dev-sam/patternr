@@ -104,23 +104,27 @@ public class PatternSearchTests : IDisposable
         {
             [Hash(1)] = new(950, 50),
             [Hash(2)] = new(3, 0), // Few votes: below a well-liked map despite 100%.
-            [Hash(3)] = new(0, 0),
+            [Hash(3)] = new(0, 0), // Published without votes: with the unknown maps.
         };
 
         var ranked = PatternSearch.Search(index, pattern, new SearchOptions(), h => votes.TryGetValue(h, out var v) ? v : null);
 
-        Assert.Equal([Hash(1), Hash(2), Hash(3), Hash(5), Hash(4)], ranked.Select(m => m.LevelHash));
-        Assert.Equal([true, true, true, false, false], ranked.Select(m => m.Relevance.HasValue));
+        Assert.Equal([Hash(1), Hash(2), Hash(5), Hash(4), Hash(3)], ranked.Select(m => m.LevelHash));
+        Assert.Equal([true, true, false, false, false], ranked.Select(m => m.Rating.HasValue));
     }
 
+    // Votes and scores of real maps from BeatSaver's API.
     [Theory]
-    [InlineData(0u, 0u, 0)]
-    [InlineData(3u, 0u, 0.4385)]
-    [InlineData(40u, 10u, 0.6696)]
-    [InlineData(950u, 50u, 0.9347)]
-    [InlineData(0u, 10u, 0)]
-    public void RelevanceIsTheWilsonLowerBound(uint up, uint down, double expected) =>
-        Assert.Equal(expected, PatternSearch.Relevance(new Votes(up, down)), 4);
+    [InlineData(10u, 1u, 0.7835)]
+    [InlineData(5u, 0u, 0.7732)]
+    [InlineData(2u, 1u, 0.5732)]
+    [InlineData(0u, 8u, 0.1811)]
+    [InlineData(6664u, 33u, 0.9921)]
+    public void RatingIsBeatSaversScore(uint up, uint down, double score) =>
+        Assert.Equal(score, PatternSearch.Rating(new Votes(up, down))!.Value, 4);
+
+    [Fact]
+    public void NoVotesIsNoRating() => Assert.Null(PatternSearch.Rating(new Votes(0, 0)));
 
     [Fact]
     public void DecompileUndoesCompile()

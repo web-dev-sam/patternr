@@ -61,12 +61,12 @@ namespace Patternr.Core.Search
     /// <summary>A map that plays the pattern.</summary>
     public sealed class MapMatch
     {
-        public MapMatch(string levelHash, IReadOnlyList<DifficultyMatch> difficulties, double? relevance)
+        public MapMatch(string levelHash, IReadOnlyList<DifficultyMatch> difficulties, double? rating)
         {
             LevelHash = levelHash;
             Difficulties = difficulties;
             Hits = difficulties.Sum(d => d.Hits);
-            Relevance = relevance;
+            Rating = rating;
         }
 
         /// <summary>SongCore's hash of the level.</summary>
@@ -78,8 +78,8 @@ namespace Patternr.Core.Search
         /// <summary>Places that play the pattern, over all its matching difficulties.</summary>
         public int Hits { get; }
 
-        /// <summary><see cref="PatternSearch.Relevance"/> of its votes; null when no votes are known.</summary>
-        public double? Relevance { get; }
+        /// <summary><see cref="PatternSearch.Rating"/> of its votes; null when it has none or they are unknown.</summary>
+        public double? Rating { get; }
     }
 
     public static class PatternSearch
@@ -89,8 +89,8 @@ namespace Patternr.Core.Search
 
         /// <summary>
         /// The maps that play <paramref name="pattern"/> (and its variants, if the options ask for
-        /// them), most relevant first: maps with known votes by <see cref="Relevance"/>, then the rest,
-        /// each by hits.
+        /// them), most relevant first: maps with votes by <see cref="Rating"/>, then the rest, each by
+        /// hits.
         /// </summary>
         /// <param name="votes">The votes of a level by hash, or null when unknown (a WIP, an unpublished map).</param>
         public static List<MapMatch> Search(PatternIndex index, IReadOnlyList<PatternNote> pattern, SearchOptions options, Func<string, Votes?> votes)
@@ -134,30 +134,30 @@ namespace Patternr.Core.Search
 
             maps.Sort((a, b) =>
             {
-                if (a.Relevance.HasValue != b.Relevance.HasValue)
+                if (a.Rating.HasValue != b.Rating.HasValue)
                 {
-                    return a.Relevance.HasValue ? -1 : 1;
+                    return a.Rating.HasValue ? -1 : 1;
                 }
-                var order = (b.Relevance ?? 0).CompareTo(a.Relevance ?? 0);
+                var order = (b.Rating ?? 0).CompareTo(a.Rating ?? 0);
                 return order != 0 ? order : b.Hits.CompareTo(a.Hits);
             });
             return maps;
         }
 
         /// <summary>
-        /// The lower bound of the 95% Wilson score interval for the share of upvotes: the share a map
-        /// at least has, given how few votes back it. No votes is 0.
+        /// BeatSaver's rating, 0 to 1, as its site shows it (times 100): the share of upvotes, pulled
+        /// towards one half the fewer votes there are. Null without votes.
         /// </summary>
-        public static double Relevance(Votes votes)
+        public static double? Rating(Votes votes)
         {
-            double n = votes.Up + (double)votes.Down;
-            if (n == 0)
+            double total = votes.Up + (double)votes.Down;
+            if (total == 0)
             {
-                return 0;
+                return null;
             }
-            const double z = 1.959963984540054;
-            var p = votes.Up / n;
-            return (p + z * z / (2 * n) - z * Math.Sqrt((p * (1 - p) + z * z / (4 * n)) / n)) / (1 + z * z / n);
+            // BeatSaver's VoteApi (beatmaps-io/beatsaver-main, src/jvmMain/kotlin/io/beatmaps/api/vote.kt).
+            var share = votes.Up / total;
+            return share - (share - 0.5) * Math.Pow(2, -Math.Log(total / 2 + 1, 3));
         }
 
         /// <summary>The compiled pattern and the variants the options ask for, without duplicates.</summary>
@@ -198,6 +198,6 @@ namespace Patternr.Core.Search
         };
 
         private static MapMatch Match(string levelHash, List<DifficultyMatch> difficulties, Func<string, Votes?> votes) =>
-            new(levelHash, difficulties, votes(levelHash) is { } v ? Relevance(v) : null);
+            new(levelHash, difficulties, votes(levelHash) is { } v ? Rating(v) : null);
     }
 }

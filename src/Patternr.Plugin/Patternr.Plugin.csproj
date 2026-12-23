@@ -4,7 +4,7 @@
     <TargetFramework>net472</TargetFramework>
     <AssemblyName>Patternr</AssemblyName>
     <RootNamespace>Patternr</RootNamespace>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <DebugType>portable</DebugType>
     <!-- Core's index code is unsafe. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
