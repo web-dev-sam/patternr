@@ -90,41 +90,52 @@ namespace Patternr.Core.Index
         private uint* Suffixes => (uint*)(_suffixArray.Pointer + IndexFiles.SuffixArrayHeader);
 
         /// <summary>
-        /// Every place that plays <paramref name="pattern"/> as whole groups, counted per difficulty in
-        /// difficulty order. A group of the pattern never matches part of a bigger group in the map:
-        /// a single red note does not match the red of a red-blue double.
+        /// Every place that plays any of <paramref name="patterns"/>, counted per difficulty in
+        /// difficulty order. A place is the map group a match starts at, counted once even when
+        /// several patterns match there.
         /// </summary>
-        /// <param name="pattern">Tokens from <see cref="PatternCompiler.Compile"/>.</param>
-        public List<DifficultyHits> Search(byte[] pattern)
+        /// <param name="patterns">Tokens from <see cref="PatternCompiler.Compile"/>: a pattern and its variants.</param>
+        /// <param name="exact">
+        /// Each pattern group matches only a map group of exactly its notes: a single red note does not
+        /// match the red of a red-blue double. Otherwise a pattern group matches every map group that
+        /// holds its notes, among others. Either way the pattern's groups match consecutive map groups.
+        /// </param>
+        public List<DifficultyHits> Search(IReadOnlyList<byte[]> patterns, bool exact)
         {
-            Validate(pattern);
-            var (lo, hi) = RangeOf(pattern);
-            var t = _tokens.Pointer;
-            var m = pattern.Length;
-            var times = (float*)_times.Pointer;
-            var hits = new List<(int Difficulty, float Seconds)>();
-            for (var i = lo; i < hi; i++)
+            var starts = new List<long>();
+            foreach (var pattern in patterns)
             {
-                long position = Suffixes[i];
-                // Past the sort depth first: until it matches, the suffix may end before the pattern does.
-                if (!Matches(position, pattern, _depth) || t[position + m] == Tokenizer.Join || (position > 0 && t[position - 1] == Tokenizer.Join))
+                Validate(pattern);
+                if (exact)
                 {
-                    continue;
+                    AddExact(pattern, starts);
                 }
-                hits.Add((DifficultyAt(position), times[position]));
+                else
+                {
+                    AddLoose(pattern, starts);
+                }
             }
 
-            hits.Sort((a, b) => a.Difficulty.CompareTo(b.Difficulty));
+            // Difficulties are in text order, so sorted starts come difficulty by difficulty.
+            starts.Sort();
+            var times = (float*)_times.Pointer;
             var result = new List<DifficultyHits>();
-            for (var i = 0; i < hits.Count;)
+            for (var i = 0; i < starts.Count;)
             {
-                var difficulty = hits[i].Difficulty;
+                var difficulty = DifficultyAt(starts[i]);
+                var end = difficulty + 1 < DifficultyCount
+                    ? *(uint*)(_difficulties.Pointer + (long)(difficulty + 1) * IndexFiles.DifficultySize)
+                    : _tokens.Length;
                 var count = 0;
                 var first = float.MaxValue;
-                for (; i < hits.Count && hits[i].Difficulty == difficulty; i++)
+                for (var previous = -1L; i < starts.Count && starts[i] < end; i++)
                 {
-                    count++;
-                    first = Math.Min(first, hits[i].Seconds);
+                    if (starts[i] != previous)
+                    {
+                        previous = starts[i];
+                        count++;
+                        first = Math.Min(first, times[previous]);
+                    }
                 }
                 var record = _difficulties.Pointer + (long)difficulty * IndexFiles.DifficultySize;
                 var map = *(int*)(record + 4);
@@ -133,6 +144,151 @@ namespace Patternr.Core.Index
                     (Characteristic)record[8], (Difficulty)record[9], count, first));
             }
             return result;
+        }
+
+        /// <summary>Appends where the text has the pattern's tokens as whole groups.</summary>
+        private void AddExact(byte[] pattern, List<long> starts)
+        {
+            var (lo, hi) = RangeOf(pattern);
+            var t = _tokens.Pointer;
+            var m = pattern.Length;
+            for (var i = lo; i < hi; i++)
+            {
+                long position = Suffixes[i];
+                // Past the sort depth first: until it matches, the suffix may end before the pattern does.
+                if (Matches(position, pattern, _depth) && t[position + m] != Tokenizer.Join && (position == 0 || t[position - 1] != Tokenizer.Join))
+                {
+                    starts.Add(position);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Appends the start of every run of consecutive map groups that hold the pattern's groups, one
+        /// for one. Candidates are the places of one anchor note, the pattern's rarest in the text: its
+        /// map group is checked, then the groups before and after it.
+        /// </summary>
+        private void AddLoose(byte[] pattern, List<long> starts)
+        {
+            // Sorted like the map's groups, for Holds.
+            var groups = new List<byte[]>();
+            var group = new List<byte>();
+            for (var k = 0; k < pattern.Length; k++)
+            {
+                if (pattern[k] == Tokenizer.Join)
+                {
+                    continue;
+                }
+                if (k > 0 && pattern[k - 1] != Tokenizer.Join)
+                {
+                    group.Sort();
+                    groups.Add(group.ToArray());
+                    group.Clear();
+                }
+                group.Add(pattern[k]);
+            }
+            group.Sort();
+            groups.Add(group.ToArray());
+
+            var anchorGroup = 0;
+            byte anchor = 0;
+            long lo = 0, hi = long.MaxValue;
+            for (var g = 0; g < groups.Count; g++)
+            {
+                foreach (var token in groups[g])
+                {
+                    var (l, h) = RangeOf([token]);
+                    if (h - l < hi - lo)
+                    {
+                        (anchorGroup, anchor, lo, hi) = (g, token, l, h);
+                    }
+                }
+            }
+
+            var t = _tokens.Pointer;
+            for (var i = lo; i < hi; i++)
+            {
+                long position = Suffixes[i];
+                // A note twice in one map group (sorted, so side by side): the group counts once, at its first copy.
+                if (position >= 2 && t[position - 1] == Tokenizer.Join && t[position - 2] == anchor)
+                {
+                    continue;
+                }
+                var start = GroupStart(position);
+                if (!Holds(start, groups[anchorGroup]))
+                {
+                    continue;
+                }
+                var matched = true;
+                for (var g = anchorGroup - 1; matched && g >= 0; g--)
+                {
+                    matched = start > 0 && t[start - 1] != Tokenizer.End;
+                    if (matched)
+                    {
+                        start = GroupStart(start - 1);
+                        matched = Holds(start, groups[g]);
+                    }
+                }
+                var next = GroupEnd(position);
+                for (var g = anchorGroup + 1; matched && g < groups.Count; g++)
+                {
+                    matched = t[next] != Tokenizer.End && Holds(next, groups[g]);
+                    next = GroupEnd(next);
+                }
+                if (matched)
+                {
+                    starts.Add(start);
+                }
+            }
+        }
+
+        /// <summary>The first token of the map group that the note at <paramref name="position"/> is in.</summary>
+        private long GroupStart(long position)
+        {
+            var t = _tokens.Pointer;
+            while (position > 0 && t[position - 1] == Tokenizer.Join)
+            {
+                position -= 2;
+            }
+            return position;
+        }
+
+        /// <summary>Just past the map group that the note at <paramref name="position"/> is in: the next group's first token, or END.</summary>
+        private long GroupEnd(long position)
+        {
+            var t = _tokens.Pointer;
+            position++;
+            while (t[position] == Tokenizer.Join)
+            {
+                position += 2;
+            }
+            return position;
+        }
+
+        /// <summary>Whether the map group starting at <paramref name="start"/> has every token of the sorted <paramref name="group"/>.</summary>
+        private bool Holds(long start, byte[] group)
+        {
+            var t = _tokens.Pointer;
+            var k = 0;
+            for (var position = start; ; position += 2)
+            {
+                var token = t[position];
+                if (token == group[k])
+                {
+                    if (++k == group.Length)
+                    {
+                        return true;
+                    }
+                }
+                else if (token > group[k])
+                {
+                    return false; // The group is sorted too: group[k] would have come by now.
+                }
+                if (t[position + 1] != Tokenizer.Join)
+                {
+                    return false;
+                }
+            }
         }
 
         /// <summary>The token text of one difficulty, ending in <see cref="Tokenizer.End"/>.</summary>
@@ -158,6 +314,7 @@ namespace Patternr.Core.Index
         /// The suffixes whose first tokens, up to the sort depth, are the pattern's: a superset of its
         /// hits, known after a binary search.
         /// </summary>
+        /// <remarks>Exact matching's range; loose matching searches one note's.</remarks>
         public (long Lo, long Hi) Range(byte[] pattern)
         {
             Validate(pattern);

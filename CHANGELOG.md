@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.2] - 2026-12-23
+
+### Changed
+
+- A step now also finds moments of a map with more notes or bombs than you placed, so a part of a pattern you remember finds the whole of it: three notes of a four-note wall find the wall. Turn on "Exact steps" for the old behaviour, where a step finds only moments with exactly its notes and bombs.
+
 ## [0.2.1] - 2026-12-23
 
 ### Changed

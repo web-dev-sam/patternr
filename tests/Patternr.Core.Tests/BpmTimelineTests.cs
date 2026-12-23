@@ -103,7 +103,7 @@ public class BpmTimelineTests
         SuffixArrayBuilder.Build(directory.Path);
         using var index = PatternIndex.Open(directory.Path);
 
-        var hits = index.Search(PatternCompiler.Compile([new PatternNote(NoteKind.Red, 1, 0, 1, false)])).Single();
+        var hits = index.Search([PatternCompiler.Compile([new PatternNote(NoteKind.Red, 1, 0, 1, false)])], exact: true).Single();
 
         Assert.Equal((3, 6f), (hits.Count, hits.FirstSeconds));
     }

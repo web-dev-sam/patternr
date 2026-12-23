@@ -117,7 +117,7 @@ namespace Patternr.UI
                 }
                 else if (task.Result is { } matches)
                 {
-                    Plugin.Log.Debug($"Search: {pattern.Count} notes, mirror {options.Mirror}, swap {options.SwapColours}, {matches.Count} maps");
+                    Plugin.Log.Debug($"Search: {pattern.Count} notes, exact {options.Exact}, mirror {options.Mirror}, swap {options.SwapColours}, {matches.Count} maps");
                     _results.ShowResults(matches);
                 }
                 else

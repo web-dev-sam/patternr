@@ -9,6 +9,7 @@
       <button text='Delete' on-click='delete' pref-width='18' hover-hint='Delete the open saved pattern.'/>
     </horizontal>
     <text text='~status' font-size='3.5' align='Center' color='#AAAAAA'/>
+    <toggle-setting text='Exact steps' value='exact' apply-on-change='true' hover-hint='A step matches only a moment with exactly its notes and bombs. Off, a moment that has more of them matches too.'/>
     <text text='Also find the pattern' font-size='4.5'/>
     <toggle-setting text='Mirrored' value='mirror' apply-on-change='true' hover-hint='Flipped left to right: columns and cut directions mirrored.'/>
     <toggle-setting text='Colours swapped' value='swap-colours' apply-on-change='true' hover-hint='Red and blue swapped.'/>

@@ -75,6 +75,18 @@ public class PatternSearchTests : IDisposable
     }
 
     [Fact]
+    public void LooseMatchIsCountedOnceWhenVariantsMatchToo()
+    {
+        // A bomb wall holds a bomb in column 0 and its mirror in column 3.
+        PatternNote[] wall = [.. Enumerable.Range(0, 4).Select(x => new PatternNote(NoteKind.Bomb, x, 0, 0, withPrevious: x > 0))];
+        PatternNote[] pattern = [new(NoteKind.Bomb, 0, 0, 0, false)];
+        var index = Index([Expert(wall)]);
+
+        Assert.Equal([(Hash(1), 1)], Maps(PatternSearch.Search(index, pattern, new SearchOptions { Mirror = true }, NoVotes)));
+        Assert.Empty(PatternSearch.Search(index, pattern, new SearchOptions { Exact = true, Mirror = true }, NoVotes));
+    }
+
+    [Fact]
     public void FiltersKeepOnlyChosenDifficulties()
     {
         PatternNote[] pattern = [Red(0, 1), Blue(3, 1)];

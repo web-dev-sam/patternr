@@ -57,8 +57,39 @@ public class PatternIndexTests
         return PatternIndex.Open(directory.Path);
     }
 
+    private static Note Bomb(float beat, int x) => new(beat, NoteKind.Bomb, x, 0, 0, 0, false);
+
     private static (string Hash, int Difficulty, int Count)[] Search(PatternIndex index, params PatternNote[] pattern) =>
-        [.. index.Search(PatternCompiler.Compile(pattern)).Select(h => (h.LevelHash, h.DifficultyIndex, h.Count))];
+        [.. index.Search([PatternCompiler.Compile(pattern)], exact: true).Select(h => (h.LevelHash, h.DifficultyIndex, h.Count))];
+
+    private static (string Hash, int Difficulty, int Count)[] Loose(PatternIndex index, params PatternNote[] pattern) =>
+        [.. index.Search([PatternCompiler.Compile(pattern)], exact: false).Select(h => (h.LevelHash, h.DifficultyIndex, h.Count))];
+
+    [Fact]
+    public void LooseStepsMatchGroupsThatHoldThem()
+    {
+        using var directory = new TempDirectory();
+        // Map 100: a wall of four blue right notes, then a red. Map 101: two of those blues, then the red.
+        // Map 102: a wall of four bombs. Map 103: the same red twice at once, then a blue.
+        using var index = Build(directory, SuffixArrayBuilder.DefaultDepth,
+            [[Blue(1, 0, 3), Blue(1, 1, 3), Blue(1, 2, 3), Blue(1, 3, 3), Red(2, 1)]],
+            [[Blue(1, 0, 3), Blue(1, 1, 3), Red(2, 1)]],
+            [[Bomb(1, 0), Bomb(1, 1), Bomb(1, 2), Bomb(1, 3)]],
+            [[Red(1, 1), Red(1, 1), Blue(2, 2)]]);
+        PatternNote[] threeOfTheWall = [P(Blue(0, 0, 3)), P(Blue(0, 1, 3), withPrevious: true), P(Blue(0, 2, 3), withPrevious: true)];
+        PatternNote[] twoBombs = [P(Bomb(0, 1)), P(Bomb(0, 2), withPrevious: true)];
+
+        Assert.Equal([(Hash(100), 0, 1)], Loose(index, threeOfTheWall));
+        Assert.Empty(Search(index, threeOfTheWall));
+        Assert.Equal([(Hash(100), 0, 1)], Loose(index, [.. threeOfTheWall, P(Red(0, 1))]));
+        Assert.Equal([(Hash(100), 0, 1), (Hash(101), 1, 1)], Loose(index, P(Blue(0, 1, 3)), P(Red(0, 1))));
+        Assert.Equal([(Hash(102), 2, 1)], Loose(index, twoBombs));
+        Assert.Empty(Search(index, twoBombs));
+        // Steps still match one map group each, in a row: two notes of one group are not two steps.
+        Assert.Empty(Loose(index, P(Blue(0, 0, 3)), P(Blue(0, 1, 3))));
+        // A note the map has twice at once still makes one place.
+        Assert.Equal([(Hash(100), 0, 1), (Hash(101), 1, 1), (Hash(103), 3, 1)], Loose(index, P(Red(0, 1))));
+    }
 
     [Fact]
     public void PatternGroupsMatchOnlyWholeGroups()
@@ -198,7 +229,7 @@ public class CorpusIndexTests(CorpusIndex corpus) : IClassFixture<CorpusIndex>
             var pattern = RandomPattern(random, text);
 
             var expected = BruteForce(pattern, text, times, starts);
-            var actual = index.Search(pattern);
+            var actual = index.Search([pattern], exact: true);
 
             Assert.Equal(expected, actual.Select(h => (h.DifficultyIndex, h.Count, h.FirstSeconds)));
             Assert.All(actual, h => Assert.Equal((mapOf[h.DifficultyIndex], PatternIndexTests.Hash(1000 + mapOf[h.DifficultyIndex])), (h.MapIndex, h.LevelHash)));
@@ -214,6 +245,109 @@ public class CorpusIndexTests(CorpusIndex corpus) : IClassFixture<CorpusIndex>
         // Not a weak test of empty results: patterns taken from the maps are mostly found.
         Assert.InRange(withHits, 400, 1000);
         Assert.InRange(longWithHits, 100, 1000);
+    }
+
+    /// <summary>Loose matching finds what a scan of every run of groups finds, for patterns with notes left out.</summary>
+    [CustomLevelsFact]
+    public void LooseSearchEqualsBruteForce()
+    {
+        var (index, text, times, starts, mapOf, _) = corpus.Value;
+        var random = new Random(5);
+        var withHits = 0;
+        for (var n = 0; n < 300; n++)
+        {
+            var groups = LeaveNotesOut(random, RandomPattern(random, text));
+            var pattern = groups.SelectMany(Joined).ToArray();
+
+            var expected = LooseBruteForce(groups, text, times, starts);
+            var actual = index.Search([pattern], exact: false);
+
+            Assert.Equal(expected, actual.Select(h => (h.DifficultyIndex, h.Count, h.FirstSeconds)));
+            Assert.All(actual, h => Assert.Equal(mapOf[h.DifficultyIndex], h.MapIndex));
+            withHits += actual.Count > 0 ? 1 : 0;
+        }
+        // Patterns from the maps are found despite the notes left out.
+        Assert.InRange(withHits, 200, 300);
+    }
+
+    /// <summary>The pattern's groups, each with some of its notes left out but at least one kept.</summary>
+    private static List<byte[]> LeaveNotesOut(Random random, byte[] pattern)
+    {
+        var groups = new List<List<byte>>();
+        for (var i = 0; i < pattern.Length; i++)
+        {
+            if (pattern[i] == Tokenizer.Join)
+            {
+                continue;
+            }
+            if (i == 0 || pattern[i - 1] != Tokenizer.Join)
+            {
+                groups.Add([]);
+            }
+            groups[^1].Add(pattern[i]);
+        }
+        return [.. groups.Select(g =>
+        {
+            var kept = g.Where(_ => random.Next(3) > 0).ToList();
+            return kept.Count > 0 ? kept.ToArray() : [g[random.Next(g.Count)]];
+        })];
+    }
+
+    private static IEnumerable<byte> Joined(byte[] group) => group.SelectMany((t, i) => i == 0 ? [t] : new[] { Tokenizer.Join, t });
+
+    /// <summary>Per difficulty with places where consecutive map groups hold the pattern's groups: their count and the time of the earliest.</summary>
+    private static List<(int Difficulty, int Count, float FirstSeconds)> LooseBruteForce(List<byte[]> groups, byte[] text, float[] times, int[] starts)
+    {
+        var sorted = groups.Select(g => g.Order().ToArray()).ToList();
+        var counts = new SortedDictionary<int, (int Count, float First)>();
+        for (var p = 0; p < text.Length; p++)
+        {
+            if (text[p] > Tokenizer.OffGrid || (p > 0 && text[p - 1] == Tokenizer.Join))
+            {
+                continue;
+            }
+            var q = p;
+            var matched = true;
+            foreach (var group in sorted)
+            {
+                if (text[q] == Tokenizer.End)
+                {
+                    matched = false;
+                    break;
+                }
+                // Every token of the group, in the map group's sorted run, as a multiset.
+                var k = 0;
+                for (; ; q += 2)
+                {
+                    if (k < group.Length && text[q] == group[k])
+                    {
+                        k++;
+                    }
+                    else if (k < group.Length && text[q] > group[k])
+                    {
+                        matched = false;
+                    }
+                    if (text[q + 1] != Tokenizer.Join)
+                    {
+                        q++;
+                        break;
+                    }
+                }
+                if (!matched || k < group.Length)
+                {
+                    matched = false;
+                    break;
+                }
+            }
+            if (matched)
+            {
+                var difficulty = Array.BinarySearch(starts, p);
+                difficulty = difficulty >= 0 ? difficulty : ~difficulty - 1;
+                var (count, first) = counts.GetValueOrDefault(difficulty, (0, float.MaxValue));
+                counts[difficulty] = (count + 1, Math.Min(first, times[p]));
+            }
+        }
+        return [.. counts.Select(c => (c.Key, c.Value.Count, c.Value.First))];
     }
 
     /// <summary>

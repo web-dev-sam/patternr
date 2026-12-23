@@ -29,6 +29,7 @@ namespace Patternr.UI
             [Difficulty.Easy, Difficulty.Normal, Difficulty.Hard, Difficulty.Expert, Difficulty.ExpertPlus];
 
         private PatternStore _store = null!;
+        private bool _exact;
         private bool _mirror;
         private bool _swapColours;
         private string _characteristic = Any;
@@ -55,6 +56,7 @@ namespace Patternr.UI
 
         public SearchOptions Options => new SearchOptions
         {
+            Exact = _exact,
             Mirror = _mirror,
             SwapColours = _swapColours,
             Characteristics = _characteristic == Any ? null : [Characteristics.First(c => NoteLabels.Name(c) == _characteristic)],
@@ -89,6 +91,13 @@ namespace Patternr.UI
 
         [UIValue("status")]
         private string Status => _status;
+
+        [UIValue("exact")]
+        private bool Exact
+        {
+            get => _exact;
+            set => Set(ref _exact, value);
+        }
 
         [UIValue("mirror")]
         private bool Mirror

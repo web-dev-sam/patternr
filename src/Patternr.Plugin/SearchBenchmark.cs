@@ -53,6 +53,7 @@ namespace Patternr
                     return;
                 }
                 var all = new SearchOptions();
+                var exact = new SearchOptions { Exact = true };
                 var variants = new SearchOptions { Mirror = true, SwapColours = true };
                 foreach (var (_, pattern) in samples.Take(20))
                 {
@@ -61,6 +62,7 @@ namespace Patternr
 
                 var range = samples.Select(s => Time(() => _library.Use(index => (object)index.Range(s.Tokens)))).ToList();
                 var plain = samples.Select(s => Time(() => _search.Search(s.Pattern, all))).ToList();
+                var exactly = samples.Select(s => Time(() => _search.Search(s.Pattern, exact))).ToList();
                 var withVariants = samples.Select(s => Time(() => _search.Search(s.Pattern, variants))).ToList();
                 var matches = samples.Select(s => _search.Search(s.Pattern, all)!.Count).ToList();
 
@@ -75,6 +77,7 @@ namespace Patternr
                     $"hit range median {Median(range):F3} ms, max {range.Max():F3} ms; " +
                     $"ranked list median {Median(plain):F2} ms, p99 {Percentile(plain, 0.99):F2} ms, max {plain.Max():F2} ms " +
                     $"(matching maps median {Median(matches.Select(m => (double)m)):F0}, max {matches.Max()}); " +
+                    $"exact steps median {Median(exactly):F2} ms, max {exactly.Max():F2} ms; " +
                     $"with mirror and colour swap median {Median(withVariants):F2} ms, max {withVariants.Max():F2} ms; " +
                     $"most common single note with variants: {generic!.Count} maps, {generic.Sum(m => m.Hits)} hits in {genericMs:F1} ms");
             }

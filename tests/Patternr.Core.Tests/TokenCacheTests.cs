@@ -40,7 +40,7 @@ public class TokenCacheTests : IDisposable
         cache.WriteIndex(directory);
         SuffixArrayBuilder.Build(directory);
         using var index = PatternIndex.Open(directory);
-        return [.. index.Search(PatternCompiler.Compile(pattern)).Select(h => h.LevelHash)];
+        return [.. index.Search([PatternCompiler.Compile(pattern)], exact: true).Select(h => h.LevelHash)];
     }
 
     [Fact]

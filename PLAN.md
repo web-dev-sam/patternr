@@ -23,7 +23,7 @@ Constraints:
 | Timing | Matching ignores it: only the order of notes counts, plus whether notes belong together (see the grouping rules under "Token format"). The index keeps, per token, the second its group starts at, so results can say where in the song a pattern first comes. |
 | Notes together | Notes at the same moment (doubles, stacks, walls of bombs) form a group. Same-colour notes within one swing (sliders, stacks, windows) also form a group. |
 | Order inside a group | None: a group is a set, its tokens sorted. The editor's one "with previous" flag can't tell a stack (same moment) from a slider (one after another), so keeping slider order would make stacks entered in the "wrong" order miss. Cost: sliders that differ only in direction of travel, such as all-dot sliders, look alike. |
-| Matching | A hit matches whole groups: a pattern's first and last group never match part of a bigger group in the map (see "Query"). |
+| Matching | Each pattern group matches one map group, the groups in a row. Loose by default: a map group matches when it holds the pattern group's notes, among others, so a player who remembers three notes of a four-note wall still finds it. The "Exact steps" option matches whole groups only: a pattern's groups never match part of a bigger group in the map (see "Query"). |
 | What a note is | Colour, cut direction, column, row. Angle offset, arcs, walls and lighting are dropped. |
 | Bombs | Kept in the stream, so a bomb inside a segment breaks a match. |
 | Relevance | BeatSaver's rating, computed with BeatSaver's formula from the votes SongDetailsCache already has on disk, looked up by level hash. Maps without votes or unknown to it (WIPs, unpublished, deleted) come after, by hit count; no network requests. No relevance is stored in the index. |
@@ -182,6 +182,12 @@ of 532 MB. Four copies of the local library (9 M tokens) build in 0.2 s.
    of a bigger group, and only for some notes: because groups are sorted, a single blue note can
    match the blue of a red-blue double, while a single red can't. Then binary-search `diffs.bin`
    for its difficulty and map index. Count hits per difficulty.
+
+   Loose matching (the default) can't search the pattern's tokens as one run: a map group with
+   more notes has other tokens between them. It searches the range of the pattern's rarest note
+   instead, then checks around each place that the note's map group holds the note's pattern group
+   and the groups before and after hold theirs, each a merge of two sorted runs. A match counts at
+   the map group it starts at, once over all variants: one bomb wall holds a bomb and its mirror.
 4. Filter (characteristic, difficulty) and sort the maps by relevance from SongDetailsCache
    upvotes/downvotes, looked up by level hash.
 

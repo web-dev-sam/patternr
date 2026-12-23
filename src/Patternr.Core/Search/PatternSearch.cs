@@ -10,6 +10,12 @@ namespace Patternr.Core.Search
     /// <summary>What a search looks for besides the pattern itself.</summary>
     public sealed class SearchOptions
     {
+        /// <summary>
+        /// A step matches only a moment of the map with exactly its notes and bombs. Off, it matches
+        /// every moment that has them, among others: three notes of a four-note wall find the wall.
+        /// </summary>
+        public bool Exact { get; set; }
+
         /// <summary>Also find the pattern flipped left to right: columns and cut directions mirrored.</summary>
         public bool Mirror { get; set; }
 
@@ -95,24 +101,11 @@ namespace Patternr.Core.Search
         /// <param name="votes">The votes of a level by hash, or null when unknown (a WIP, an unpublished map).</param>
         public static List<MapMatch> Search(PatternIndex index, IReadOnlyList<PatternNote> pattern, SearchOptions options, Func<string, Votes?> votes)
         {
-            // Hits per difficulty over all variants. A position can't play two different variants, and
-            // identical variants (a symmetric pattern) are searched once, so the counts just add up.
-            var hits = new SortedDictionary<int, DifficultyHits>();
-            foreach (var variant in Variants(pattern, options))
-            {
-                foreach (var h in index.Search(variant))
-                {
-                    hits[h.DifficultyIndex] = hits.TryGetValue(h.DifficultyIndex, out var previous)
-                        ? new DifficultyHits(h.DifficultyIndex, h.MapIndex, h.LevelHash, h.Characteristic, h.Difficulty, previous.Count + h.Count, Math.Min(previous.FirstSeconds, h.FirstSeconds))
-                        : h;
-                }
-            }
-
             // A map's difficulties are consecutive in the index.
             var maps = new List<MapMatch>();
             var difficulties = new List<DifficultyMatch>();
             DifficultyHits? current = null;
-            foreach (var h in hits.Values)
+            foreach (var h in index.Search(Variants(pattern, options), options.Exact))
             {
                 if ((options.Characteristics is not null && !options.Characteristics.Contains(h.Characteristic))
                     || (options.Difficulties is not null && !options.Difficulties.Contains(h.Difficulty)))
