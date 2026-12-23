@@ -11,7 +11,7 @@ Linux: the game runs under Proton from BSManager, the code builds with the .NET 
 |`src/Patternr.Plugin`|The BSIPA plugin, `net472`. Compiles Core's sources in; `manifest.json` is its BSIPA manifest.|
 |`tests/Patternr.Core.Tests`|xUnit tests of Core on `net10.0`; they never need the game.|
 |`scripts/decompile`|`just decompile`: game and mod code into `decompiled/` (gitignored).|
-|`scripts/fetch-references`|Stripped game and mod assemblies for builds without the game; CI (`.github/workflows/build.yml`) builds against them. A `v*` tag publishes a release zip.|
+|`scripts/fetch-references`|Stripped game and mod assemblies for builds without the game; CI (`.github/workflows/build.yml`) builds against them. A `v*` tag publishes a release zip, its notes the version's `CHANGELOG.md` section.|
 
 ## Commands
 

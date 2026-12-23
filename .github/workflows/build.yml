@@ -53,5 +53,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # The notes are the tag's CHANGELOG.md section; a tag without one fails here.
+          awk -v v="${GITHUB_REF_NAME#v}" '/^## /{f = index($0, "## [" v "]") == 1; next} f' CHANGELOG.md > notes.md
+          grep -q . notes.md || { echo "CHANGELOG.md has no section for $GITHUB_REF_NAME"; exit 1; }
           (cd package && zip -r "../$PACKAGE.zip" Plugins)
-          gh release create "$GITHUB_REF_NAME" "$PACKAGE.zip" --generate-notes
+          gh release create "$GITHUB_REF_NAME" "$PACKAGE.zip" --notes-file notes.md

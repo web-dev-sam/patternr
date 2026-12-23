@@ -1,0 +1,17 @@
+# Changelog
+
+## [0.1.0] - 2026-12-23
+
+### Added
+
+- A Patternr button among the mod buttons on the main menu opens a pattern editor: place red notes,
+  blue notes and bombs on the grid with their cut directions, one step after another.
+- Searches every installed custom map for the pattern while you edit it. Only the order of the notes
+  counts, not their timing. Maps in every difficulty format (v2, v3, v4) are read.
+- Results show each matching map with its mappers, its upvote rating, and the difficulties that
+  contain the pattern, how often and when it first comes. Selecting a map opens it in Solo.
+- Options to also find the pattern mirrored or with colours swapped, and to show only one mode or
+  difficulty.
+- Save, open and delete named patterns, kept in `UserData/Patternr/patterns.json`.
+- Your maps are indexed once in the background; maps added or changed later are indexed when the
+  game loads them.
