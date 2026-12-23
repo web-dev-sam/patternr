@@ -14,7 +14,6 @@ jobs:
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: 1
       DOTNET_NOLOGO: 1
-      BeatSaberDir: ${{ runner.temp }}/BeatSaber
     steps:
       - uses: actions/checkout@v7
 
@@ -23,7 +22,9 @@ jobs:
           global-json-file: global.json
 
       - name: Fetch game and mod references
-        run: scripts/fetch-references "$BeatSaberDir"
+        run: |
+          echo "BeatSaberDir=$RUNNER_TEMP/BeatSaber" >> "$GITHUB_ENV"
+          scripts/fetch-references "$RUNNER_TEMP/BeatSaber"
 
       - name: Format
         run: dotnet format Patternr.slnx --verify-no-changes
