@@ -1,0 +1,56 @@
+name: Build
+
+on:
+  push:
+    branches: [master]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the release on a v* tag
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+      BeatSaberDir: ${{ runner.temp }}/BeatSaber
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Fetch game and mod references
+        run: scripts/fetch-references "$BeatSaberDir"
+
+      - name: Format
+        run: dotnet format Patternr.slnx --verify-no-changes
+
+      - name: Build
+        run: dotnet build Patternr.slnx -c Release
+
+      - name: Test
+        run: dotnet test tests/Patternr.Core.Tests -c Release --no-build
+
+      - name: Package
+        run: |
+          version="$(dotnet msbuild src/Patternr.Plugin -getProperty:Version)"
+          game="$(jq -r .gameVersion src/Patternr.Plugin/manifest.json)"
+          mkdir -p package/Plugins
+          cp src/Patternr.Plugin/bin/Release/net472/Patternr.dll package/Plugins/
+          echo "PACKAGE=Patternr-$version-bs$game" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.PACKAGE }}
+          path: package/
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd package && zip -r "../$PACKAGE.zip" Plugins)
+          gh release create "$GITHUB_REF_NAME" "$PACKAGE.zip" --generate-notes

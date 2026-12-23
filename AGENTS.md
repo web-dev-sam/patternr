@@ -11,6 +11,7 @@ Linux: the game runs under Proton from BSManager, the code builds with the .NET 
 |`src/Patternr.Plugin`|The BSIPA plugin, `net472`. Compiles Core's sources in; `manifest.json` is its BSIPA manifest.|
 |`tests/Patternr.Core.Tests`|xUnit tests of Core on `net10.0`; they never need the game.|
 |`scripts/decompile`|`just decompile`: game and mod code into `decompiled/` (gitignored).|
+|`scripts/fetch-references`|Stripped game and mod assemblies for builds without the game; CI (`.github/workflows/build.yml`) builds against them. A `v*` tag publishes a release zip.|
 
 ## Commands
 
@@ -32,4 +33,5 @@ Linux: the game runs under Proton from BSManager, the code builds with the .NET 
 - Runtime is Unity's Mono: C# language features need no runtime support beyond .NET Framework 4.7.2.
   Newtonsoft.Json 13 is the JSON library on both sides; System.Text.Json is not in the game.
 - A plugin type the game loads references only assemblies the game has: add a mod reference in the
-  csproj and its id to `manifest.json`'s `dependsOn` together.
+  csproj, its id to `manifest.json`'s `dependsOn` and its BeatMods zip to `scripts/fetch-references`
+  together.
